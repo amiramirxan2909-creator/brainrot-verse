@@ -1,1 +1,178 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BRAINROT VERSE</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d0919;color:white;font-family:Arial,sans-serif}
+header{padding:20px;background:#1c1230;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #7445a8}
+.logo{font-size:22px;font-weight:900;color:#d5a7ff}
+.balance{background:#392254;padding:12px;border-radius:12px}
+nav{display:flex;gap:8px;padding:12px;overflow:auto;background:#170e27}
+button{border:0;border-radius:10px;padding:12px 15px;background:#8045c6;color:white;font-weight:bold;cursor:pointer}
+button:hover{background:#a36ce4}
+main{max-width:950px;margin:auto;padding:20px}
+.page{display:none}.page.active{display:block}
+h2{color:#d6adff}
+.panel,.item{background:#211632;border:1px solid #493263;border-radius:15px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.item{text-align:center;margin:0}
+input,select{width:100%;padding:12px;margin:7px 0;background:#120c1e;color:white;border:1px solid #65438c;border-radius:9px}
+.small{color:#bca9d2;font-size:13px}
+.result{color:#8dffbd;margin-top:12px}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">⭐ BRAINROT VERSE</div>
+ <div class="balance">💎 <span id="coins">5000</span> VC</div>
+</header>
+<nav>
+ <button onclick="show('cases')">🎁 Кейсы</button>
+ <button onclick="show('upgrade')">⬆️ Апгрейд</button>
+ <button onclick="show('inventory')">🎒 Инвентарь</button>
+ <button onclick="show('promo')">🎟️ Промокоды</button>
+ <button onclick="show('admin')">⚙️ Админка</button>
+</nav>
+<main>
+<section id="cases" class="page active">
+<h2>🎁 Кейсы</h2>
+<p class="small">Кейсы, созданные администратором.</p>
+<div id="caseList" class="grid"></div>
+</section>
+
+<section id="upgrade" class="page">
+<h2>⬆️ Апгрейд</h2>
+<div class="panel">
+<p>Выбери брейнрота из инвентаря:</p>
+<select id="upgradeItem"></select>
+<p>Выбери цель:</p>
+<select id="upgradeTarget"></select>
+<button onclick="upgrade()">Выбрать цель</button>
+<div id="upgradeResult" class="result"></div>
+</div>
+</section>
+
+<section id="inventory" class="page">
+<h2>🎒 Инвентарь</h2>
+<div id="inventoryList" class="grid"></div>
+</section>
+
+<section id="promo" class="page">
+<h2>🎟️ Промокоды</h2>
+<div class="panel">
+<input id="promoInput" placeholder="Введи промокод">
+<button onclick="activatePromo()">Активировать</button>
+<p id="promoResult"></p>
+</div>
+</section>
+
+<section id="admin" class="page">
+<h2>⚙️ Админ-панель</h2>
+<p class="small">Демонстрационный режим. Пока без серверной защиты.</p>
+<div class="panel">
+<h3>Добавить брейнрота</h3>
+<input id="brainName" placeholder="Название">
+<input id="brainPrice" type="number" placeholder="Цена">
+<button onclick="addBrain()">Добавить</button>
+</div>
+<div class="panel">
+<h3>Создать кейс</h3>
+<input id="caseName" placeholder="Название кейса">
+<div id="brainChoices"></div>
+<button onclick="addCase()">Создать кейс</button>
+</div>
+<div class="panel">
+<h3>Создать промокод</h3>
+<input id="newPromo" placeholder="Например WOW500">
+<button onclick="addPromo()">Создать на 500 VC</button>
+</div>
+<div class="panel">
+<h3>Выдать себе VC</h3>
+<input id="grantAmount" type="number" placeholder="Количество VC">
+<button onclick="grantCoins()">Выдать</button>
+</div>
+<div class="panel">
+<h3>Каталог</h3>
+<div id="catalog" class="grid"></div>
+</div>
+</section>
+</main>
+
+<script>
+let coins=5000;
+let brains=[];
+let cases=[];
+let inventory=[];
+let promos={};
+let usedPromos=[];
+
+function show(id){
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+ render();
+}
+function esc(s){
+ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function render(){
+ document.getElementById('coins').textContent=coins;
+ document.getElementById('caseList').innerHTML=cases.length?cases.map((c,i)=>
+ `<div class="item"><strong>🎁 ${esc(c.name)}</strong><p class="small">${c.items.map(esc).join(', ')}</p><button onclick="openCase(${i})">Посмотреть</button></div>`).join(''):'<p class="small">Ждём создания кейсов администратором.</p>';
+ document.getElementById('inventoryList').innerHTML=inventory.length?inventory.map(x=>`<div class="item">🧠<strong>${esc(x)}</strong></div>`).join(''):'<p class="small">Инвентарь пока пуст.</p>';
+ document.getElementById('catalog').innerHTML=brains.map(b=>`<div class="item">🧠<strong>${esc(b.name)}</strong><p>${b.price} VC</p><button onclick="addInventory(${brains.indexOf(b)})">Добавить себе (демо)</button></div>`).join('');
+ document.getElementById('brainChoices').innerHTML=brains.map((b,i)=>`<label><input type="checkbox" value="${i}" style="width:auto"> ${esc(b.name)}</label><br>`).join('');
+ document.getElementById('upgradeItem').innerHTML=inventory.map((x,i)=>`<option value="${i}">${esc(x)}</option>`).join('');
+ document.getElementById('upgradeTarget').innerHTML=brains.map((b,i)=>`<option value="${i}">${esc(b.name)}</option>`).join('');
+}
+function addBrain(){
+ let name=document.getElementById('brainName').value.trim();
+ let price=Number(document.getElementById('brainPrice').value);
+ if(!name||!Number.isFinite(price)||price<0){alert('Заполни название и цену');return}
+ brains.push({name,price});
+ document.getElementById('brainName').value='';
+ document.getElementById('brainPrice').value='';
+ render();
+}
+function addInventory(i){inventory.push(brains[i].name);render()}
+function addCase(){
+ let name=document.getElementById('caseName').value.trim();
+ let selected=[...document.querySelectorAll('#brainChoices input:checked')].map(x=>brains[Number(x.value)].name);
+ if(!name||!selected.length){alert('Укажи название и выбери брейнротов');return}
+ cases.push({name,items:selected});
+ document.getElementById('caseName').value='';
+ render();alert('Кейс создан!');
+}
+function openCase(i){alert('В кейсе находятся: '+cases[i].items.join(', ')+'. Это демонстрационный просмотр.')}
+function addPromo(){
+ let code=document.getElementById('newPromo').value.trim().toUpperCase();
+ if(!code){alert('Введи код');return}
+ promos[code]=500;document.getElementById('newPromo').value='';
+ alert('Промокод создан: '+code);
+}
+function activatePromo(){
+ let code=document.getElementById('promoInput').value.trim().toUpperCase();
+ let out=document.getElementById('promoResult');
+ if(!promos[code]){out.textContent='Промокод не найден';return}
+ if(usedPromos.includes(code)){out.textContent='Промокод уже использован';return}
+ coins+=promos[code];usedPromos.push(code);
+ out.textContent='Начислено '+promos[code]+' VC';render();
+}
+function grantCoins(){
+ let n=Number(document.getElementById('grantAmount').value);
+ if(!Number.isInteger(n)||n<=0){alert('Введи положительное число');return}
+ coins+=n;render();alert('VC начислены!');
+}
+function upgrade(){
+ let item=inventory[Number(document.getElementById('upgradeItem').value)];
+ let target=brains[Number(document.getElementById('upgradeTarget').value)];
+ document.getElementById('upgradeResult').textContent=item&&target?item+' → '+target.name+' (предварительный просмотр)':'Сначала добавь брейнротов.';
+}
+render();
+</script>
+</body>
+</html>
+
